@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="首尔行程" />
+  <meta name="theme-color" content="#1E293B" />
+  <title>首尔行程工作台 · Dean.</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --bg-page: #F7F5F0;
+      --bg-card: #FFFFFF;
+      --bg-muted: #F2EFE9;
+      --ink-primary: #18202A;
+      --ink-secondary: #4B5563;
+      --ink-tertiary: #7B838E;
+      --accent-gold: #9A7B4F;
+      --accent-navy: #1E293B;
+      --rule-light: #E6E1D8;
+      --rule-strong: #C9C1B4;
+
+      --st-confirmed-bg: #E7F3EC;
+      --st-confirmed-fg: #17693A;
+      --st-confirmed-bd: #C4E2D0;
+
+      --st-progress-bg: #E8F0FC;
+      --st-progress-fg: #1B5EC4;
+      --st-progress-bd: #C5D9FA;
+
+      --st-pending-bg: #FDF4E2;
+      --st-pending-fg: #9D5D08;
+      --st-pending-bd: #F1DBAE;
+
+      --st-none-bg: #F1F2F4;
+      --st-none-fg: #586069;
+      --st-none-bd: #DFE2E6;
+
+      --st-cancel-bg: #FCECEB;
+      --st-cancel-fg: #B82925;
+      --st-cancel-bd: #F5C7C4;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      padding: 20px 18px calc(56px + env(safe-area-inset-bottom));
+    }
+
+    /* Workspace Toolbar */
+    .workspace-bar {
+      max-width: 980px;
+      margin: 0 auto 14px;
+      background: #1E293B;
+      color: #F7F5F0;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid var(--accent-gold);
+    }
+
+    .ws-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .ws-brand {
+      font-family: Georgia, "Songti SC", serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: #E8C787;
+      letter-spacing: 0.06em;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .ws-select {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: 260px;
+      cursor: pointer;
+    }
+    .ws-select option { color: #18202A; background: #FFFFFF; }
+
+    .ws-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ws-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.08);
+      color: #F7F5F0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+    .ws-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .ws-btn-gold {
+      background: var(--accent-gold);
+      border-color: var(--accent-gold);
+      color: #FFFFFF;
+    }
+    .ws-btn-gold:hover { background: #846840; }
+
+    .readonly-exit-pill {
+      display: none;
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top));
+      right: 14px;
+      z-index: 90;
+      background: rgba(30, 41, 59, 0.92);
+      color: #E8C787;
+      border: 1px solid rgba(232, 199, 135, 0.45);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    body.readonly-mode .workspace-bar,
+    body.readonly-mode .edit-bar,
+    body.readonly-mode .btn-add,
+    body.readonly-mode .btn-del,
+    body.readonly-mode .day-actions,
+    body.readonly-mode .advisory-actions,
+    body.readonly-mode .adv-del,
+    body.readonly-mode #btnResetData {
+      display: none !important;
+    }
+    body.readonly-mode .readonly-exit-pill { display: inline-flex; align-items: center; gap: 6px; }
+    body.readonly-mode [contenteditable="true"] { pointer-events: none; }
+    body.readonly-mode .status-select { pointer-events: none; }
+
+    /* Main Sheet */
+    .sheet {
+      max-width: 980px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--rule-light);
+      box-shadow: 0 12px 40px rgba(24, 32, 42, 0.05);
+    }
+
+    [contenteditable="true"] {
+      outline: none;
+      border-radius: 2px;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    [contenteditable="true"]:hover {
+      background: rgba(154, 123, 79, 0.07);
+      box-shadow: 0 0 0 3px rgba(154, 123, 79, 0.07);
+    }
+    [contenteditable="true"]:focus {
+      background: #FFFDF8;
+      box-shadow: 0 0 0 1px var(--accent-gold), 0 0 0 4px rgba(154, 123, 79, 0.12);
+    }
+
+    .masthead {
+      padding: 36px 46px 28px;
+      border-bottom: 2px solid var(--accent-navy);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: end;
+    }
+
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      margin-bottom: 8px;
+      display: inline-block;
+    }
+
+    .masthead h1 {
+      font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink-primary);
+      line-height: 1.22;
+      display: block;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .masthead-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--accent-navy);
+      background: var(--accent-navy);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 15px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: #2D3C52; }
+
+    .btn-gold {
+      background: var(--accent-gold);
+      border-color: var(--accent-gold);
+      color: #FFFFFF;
+    }
+    .btn-gold:hover { background: #846840; border-color: #846840; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+      border-color: var(--rule-strong);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-muted);
+      color: var(--ink-primary);
+    }
+
+    .edit-bar {
+      padding: 10px 46px;
+      background: #FAF8F4;
+      border-bottom: 1px solid var(--rule-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .save-badge {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      color: var(--st-confirmed-fg);
+      background: var(--st-confirmed-bg);
+      padding: 2px 8px;
+      border: 1px solid var(--st-confirmed-bd);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+    .save-badge.show { opacity: 1; }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-bottom: 1px solid var(--rule-light);
+      background: var(--bg-page);
+    }
+
+    .kpi-cell {
+      padding: 15px 18px;
+      border-right: 1px solid var(--rule-light);
+      cursor: pointer;
+      transition: background 0.15s ease;
+      user-select: none;
+    }
+    .kpi-cell:last-child { border-right: none; }
+    .kpi-cell:hover { background: #F1EDE4; }
+    .kpi-cell.active {
+      background: var(--bg-card);
+      box-shadow: inset 0 2px 0 var(--accent-navy);
+    }
+    .kpi-label { font-size: 11.5px; color: var(--ink-tertiary); margin-bottom: 3px; }
+    .kpi-value {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      line-height: 1.1;
+    }
+    .kpi-cell[data-filter="已确认"] .kpi-value { color: var(--st-confirmed-fg); }
+    .kpi-cell[data-filter="预约中"] .kpi-value { color: var(--st-progress-fg); }
+    .kpi-cell[data-filter="待预约"] .kpi-value { color: var(--st-pending-fg); }
+    .kpi-cell[data-filter="无需预约"] .kpi-value { color: var(--st-none-fg); }
+
+    /* Day Ribbon */
+    .day-ribbon {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--rule-light);
+      background: var(--bg-card);
+    }
+    .ribbon-item {
+      flex: 1 1 130px;
+      padding: 12px 12px;
+      text-decoration: none;
+      color: inherit;
+      border-right: 1px solid var(--rule-light);
+      transition: background 0.15s ease;
+    }
+    .ribbon-item:last-child { border-right: none; }
+    .ribbon-item:hover { background: var(--bg-page); }
+    .ribbon-date {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      color: var(--ink-tertiary);
+    }
+    .ribbon-theme {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin-top: 2px;
+    }
+
+    /* Day Content */
+    .content { padding: 14px 46px 24px; }
+
+    .day-block {
+      padding: 26px 0 22px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .day-block:last-child { border-bottom: none; }
+
+    .day-header {
+      display: grid;
+      grid-template-columns: 56px 1fr auto;
+      gap: 16px;
+      align-items: baseline;
+      margin-bottom: 14px;
+    }
+
+    .day-num {
+      font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      line-height: 1;
+    }
+
+    .day-title-wrap h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      display: inline-block;
+    }
+
+    .day-meta {
+      font-size: 13px;
+      color: var(--ink-tertiary);
+      margin-top: 3px;
+      display: block;
+    }
+
+    .day-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .day-tag {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+      background: var(--bg-muted);
+      padding: 4px 10px;
+      border: 1px solid var(--rule-light);
+      white-space: nowrap;
+    }
+
+    .btn-add {
+      appearance: none;
+      border: 1px dashed var(--rule-strong);
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 4px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-add:hover {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+      background: #FAF7F0;
+    }
+
+    .item-list {
+      margin-left: 72px;
+      border-top: 1px solid var(--rule-light);
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 74px 175px 1fr 112px 28px;
+      gap: 14px;
+      align-items: center;
+      padding: 13px 4px;
+      border-bottom: 1px solid #F0ECE5;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row.hidden { display: none; }
+
+    .item-time {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      padding: 2px 4px;
+    }
+
+    .item-plan {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      padding: 2px 4px;
+    }
+
+    .item-detail-wrap {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .item-pax {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--bg-muted);
+      padding: 1px 7px;
+      margin-right: 6px;
+      border: 1px solid var(--rule-light);
+    }
+
+    .item-detail { padding: 2px 4px; }
+
+    .status-select {
+      appearance: none;
+      width: 100%;
+      text-align: center;
+      text-align-last: center;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 2px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .status-select[data-status="已确认"] { background: var(--st-confirmed-bg); color: var(--st-confirmed-fg); border-color: var(--st-confirmed-bd); }
+    .status-select[data-status="预约中"] { background: var(--st-progress-bg); color: var(--st-progress-fg); border-color: var(--st-progress-bd); }
+    .status-select[data-status="待预约"] { background: var(--st-pending-bg); color: var(--st-pending-fg); border-color: var(--st-pending-bd); }
+    .status-select[data-status="无需预约"] { background: var(--st-none-bg); color: var(--st-none-fg); border-color: var(--st-none-bd); }
+    .status-select[data-status="已取消"] { background: var(--st-cancel-bg); color: var(--st-cancel-fg); border-color: var(--st-cancel-bd); }
+
+    .btn-del {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #B9B2A7;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.45;
+      transition: opacity 0.15s ease, color 0.15s ease;
+    }
+    .item-row:hover .btn-del, .btn-del:focus { opacity: 1; }
+    .btn-del:hover { color: var(--st-cancel-fg); opacity: 1; }
+
+    .day-actions {
+      padding: 0 46px 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Advisory */
+    .advisory {
+      margin: 4px 46px 36px;
+      padding: 22px 26px;
+      background: var(--bg-page);
+      border: 1px solid var(--rule-light);
+      border-left: 3px solid var(--accent-gold);
+    }
+
+    .advisory-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .advisory-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--ink-primary);
+    }
+
+    .advisory-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 28px;
+    }
+
+    .advisory-item {
+      position: relative;
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+      padding-right: 22px;
+    }
+    .advisory-item strong {
+      display: block;
+      color: var(--ink-primary);
+      font-size: 13px;
+      margin-bottom: 2px;
+      padding: 1px 3px;
+    }
+    .advisory-item span { display: block; padding: 1px 3px; }
+    .adv-del {
+      position: absolute;
+      top: 0;
+      right: 0;
+      border: none;
+      background: transparent;
+      color: #B9B2A7;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .adv-del:hover { color: var(--st-cancel-fg); }
+
+    .footer {
+      padding: 16px 46px;
+      border-top: 1px solid var(--rule-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--ink-tertiary);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(17, 20, 27, 0.72);
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 720px;
+      max-height: 92vh;
+      background: #FFFFFF;
+      border: 1px solid var(--rule-light);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-hdr {
+      background: #1E293B;
+      color: #FFFFFF;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 2px solid var(--accent-gold);
+    }
+    .modal-hdr h3 { font-size: 15px; font-weight: 700; }
+    .modal-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #CBD5E1;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      background: #F7F5F0;
+    }
+
+    .ios-tip-banner {
+      background: #FDF4E2;
+      border: 1px solid #F1DBAE;
+      color: #7D4A05;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .preview-img-wrap {
+      background: #FFFFFF;
+      border: 1px solid var(--rule-light);
+      padding: 8px;
+      text-align: center;
+    }
+    .preview-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      -webkit-touch-callout: default;
+      user-select: auto;
+    }
+
+    .modal-ftr {
+      background: #FFFFFF;
+      border-top: 1px solid var(--rule-light);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .sync-textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 10px 12px;
+      border: 1px solid var(--rule-strong);
+      background: #FFFFFF;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+      color: var(--ink-primary);
+      resize: vertical;
+      margin-top: 8px;
+    }
+
+    .sync-section {
+      background: #FFFFFF;
+      border: 1px solid var(--rule-light);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .sync-section:last-child { margin-bottom: 0; }
+    .sync-section h4 { font-size: 14px; margin-bottom: 6px; color: var(--ink-primary); }
+    .sync-section p { font-size: 12.5px; color: var(--ink-secondary); margin-bottom: 10px; }
+    .sync-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: var(--accent-navy);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      font-size: 13px;
+      border-radius: 2px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 150;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Mobile / iPhone Safari Responsive Rules (>=16px inputs to prevent iOS auto-zoom) */
+    @media screen and (max-width: 780px) {
+      html, body { width: 100%; max-width: 100vw; overflow-x: hidden; }
+      body { padding: 0 0 calc(28px + env(safe-area-inset-bottom)); background: var(--bg-card); }
+      .workspace-bar { width: 100%; max-width: 100%; margin-bottom: 0; padding: 10px 14px; gap: 8px; }
+      .ws-left { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; min-width: 0; }
+      .ws-select { font-size: 16px; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      .ws-right { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px; }
+      .ws-btn { font-size: 12.5px; padding: 8px 6px; text-align: center; min-width: 0; }
+      #btnOpenSync { grid-column: span 2; }
+      .sheet { width: 100%; max-width: 100%; border: none; box-shadow: none; overflow-x: hidden; }
+      .masthead { padding: 20px 16px 18px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .masthead > div { min-width: 0; }
+      .masthead h1 { font-size: 25px; word-break: break-word; }
+      .subtitle { font-size: 15.5px; word-break: break-word; }
+      .masthead-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; }
+      .masthead-actions .btn { width: 100%; text-align: center; padding: 10px 10px; font-size: 14px; }
+      #btnExportPng { grid-column: 1 / -1; }
+      .edit-bar { padding: 10px 16px; font-size: 12.5px; }
+      .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+      .kpi-cell { padding: 11px 10px; min-width: 0; border-bottom: 1px solid var(--rule-light); }
+      .day-ribbon { display: none; }
+      .content { padding: 8px 16px 18px; }
+      .day-block { padding: 20px 0 18px; }
+      .day-header { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; }
+      .day-num { font-size: 24px; }
+      .day-title-wrap { min-width: 0; }
+      .day-title-wrap h2 { font-size: 17px; }
+      .day-meta { font-size: 16px; word-break: break-word; }
+      .day-header-right { grid-column: 1 / -1; justify-content: space-between; }
+      .item-list { margin-left: 0; }
+      .item-row {
+        grid-template-columns: minmax(0, 1fr) 108px 34px;
+        gap: 6px 8px;
+        padding: 14px 0;
+      }
+      .item-time { grid-column: 1; grid-row: 1; font-size: 16px; padding: 2px 0; }
+      .item-row > div:nth-child(4) { grid-column: 2; grid-row: 1; }
+      .btn-del { grid-column: 3; grid-row: 1; width: 34px; height: 34px; font-size: 20px; opacity: 0.72; }
+      .item-plan { grid-column: 1 / -1; grid-row: 2; font-size: 16.5px; padding: 2px 0; word-break: break-word; }
+      .item-detail-wrap { grid-column: 1 / -1; grid-row: 3; padding-top: 2px; font-size: 16px; word-break: break-word; }
+      .item-pax, .item-detail { font-size: 16px; }
+      .status-select { font-size: 16px; padding: 6px 6px; }
+      .day-actions { padding: 0 16px 18px; }
+      .advisory { margin: 0 16px 22px; padding: 16px; }
+      .advisory-grid { grid-template-columns: 1fr; }
+      .advisory-item strong, .advisory-item span { font-size: 16px; }
+      .footer { padding: 14px 16px; flex-direction: column; gap: 6px; align-items: flex-start; }
+      .sync-textarea { font-size: 16px; }
+    }
+
+    @page { size: A4 portrait; margin: 8mm; }
+
+    @media print {
+      body { padding: 0; background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 12px; }
+      .workspace-bar, .edit-bar, .masthead-actions, .btn-add, .btn-del, .day-actions, .advisory-actions, .adv-del, .footer-tip, .toast, .modal-backdrop, .readonly-exit-pill { display: none !important; }
+      .sheet { border: none; box-shadow: none; max-width: none; }
+      .masthead { padding: 18px 20px 14px; }
+      .masthead h1 { font-size: 26px; }
+      .kpi-cell { padding: 10px 14px; }
+      .day-ribbon { display: none; }
+      .content { padding: 10px 20px 14px; }
+      .day-block { padding: 14px 0 10px; page-break-inside: avoid; }
+      .item-list { margin-left: 58px; }
+      .item-row { grid-template-columns: 64px 150px 1fr 96px; gap: 10px; padding: 8px 0; }
+      .advisory { margin: 8px 20px 14px; padding: 14px 18px; page-break-inside: avoid; }
+      .footer { padding: 10px 20px; }
+      .status-select { pointer-events: none; padding: 4px 6px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <button type="button" class="readonly-exit-pill" id="btnExitReadonly">退出只读 · 返回编辑</button>
+
+  <header class="workspace-bar">
+    <div class="ws-left">
+      <span class="ws-brand">DEAN. WORKSPACE</span>
+      <select class="ws-select" id="tripSelect" aria-label="切换行程"></select>
+    </div>
+    <div class="ws-right">
+      <button type="button" class="ws-btn" id="btnNewTrip">+ 新行程</button>
+      <button type="button" class="ws-btn" id="btnDupTrip">复制</button>
+      <button type="button" class="ws-btn" id="btnDelTrip">删当前</button>
+      <button type="button" class="ws-btn" id="btnReadonly">只读展示</button>
+      <button type="button" class="ws-btn ws-btn-gold" id="btnOpenSync">备份 / 同步</button>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <header class="masthead">
+      <div>
+        <div class="eyebrow" id="docEyebrow" contenteditable="true" spellcheck="false">SEOUL PRIVATE ITINERARY · DEMO</div>
+        <h1 id="docTitle" contenteditable="true" spellcheck="false">首尔商务行程样例</h1>
+        <div class="subtitle" id="docSubtitle" contenteditable="true" spellcheck="false">3天2晚 · 同行 4 人 · 仁川 T2 抵达 · 全程本地保存</div>
+      </div>
+      <div class="masthead-actions">
+        <button type="button" class="btn btn-gold" id="btnExportPng">导出高清长图</button>
+        <button type="button" class="btn" onclick="window.print()">打印 / PDF</button>
+        <button type="button" class="btn btn-ghost" id="btnResetData">重置示例</button>
+      </div>
+    </header>
+
+    <div class="edit-bar">
+      <div><strong>同页实时更新：</strong>直接点击文字修改，右侧切换状态；改完点「导出高清长图」，iPhone 长按图片即可存相册发微信。</div>
+      <span class="save-badge" id="saveBadge">已自动保存</span>
+    </div>
+
+    <section class="kpi-strip" id="kpiStrip" aria-label="预约进度统计">
+      <div class="kpi-cell active" data-filter="ALL">
+        <div class="kpi-label">全部行程</div>
+        <div class="kpi-value" id="cntAll">0</div>
+      </div>
+      <div class="kpi-cell" data-filter="已确认">
+        <div class="kpi-label">已确认</div>
+        <div class="kpi-value" id="cntConfirmed">0</div>
+      </div>
+      <div class="kpi-cell" data-filter="预约中">
+        <div class="kpi-label">预约中</div>
+        <div class="kpi-value" id="cntProgress">0</div>
+      </div>
+      <div class="kpi-cell" data-filter="待预约">
+        <div class="kpi-label">待预约</div>
+        <div class="kpi-value" id="cntPending">0</div>
+      </div>
+      <div class="kpi-cell" data-filter="无需预约">
+        <div class="kpi-label">无需预约</div>
+        <div class="kpi-value" id="cntNone">0</div>
+      </div>
+    </section>
+
+    <nav class="day-ribbon" id="dayRibbon" aria-label="按日快速跳转"></nav>
+    <section class="content" id="itineraryRoot"></section>
+
+    <div class="day-actions">
+      <button type="button" class="btn-add" id="btnAddDay">+ 加一天行程</button>
+      <button type="button" class="btn-add" id="btnDelLastDay">- 删掉最后一天</button>
+    </div>
+
+    <section class="advisory" aria-label="关键衔接与预订提醒">
+      <div class="advisory-head">
+        <div class="advisory-title">行前核对与衔接提醒</div>
+        <div class="advisory-actions">
+          <button type="button" class="btn-add" id="btnAddAdv">+ 加一条提醒</button>
+        </div>
+      </div>
+      <div class="advisory-grid" id="advisoryRoot"></div>
+    </section>
+
+    <footer class="footer">
+      <span id="footerLabel">首尔商务行程样例</span>
+      <span class="footer-tip">数据仅存在你当前设备浏览器，绝不上传公开仓库</span>
+    </footer>
+  </main>
+
+  <!-- Image Export Modal (iOS Long-Press Friendly) -->
+  <div class="modal-backdrop" id="exportModal" aria-hidden="true">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3 id="exportModalTitle">高清长图预览 (2x Retina)</h3>
+        <button type="button" class="modal-close" id="btnCloseExport" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="ios-tip-banner">iPhone 用户请直接长按下方图片 →「存储到“照片”」，或点击下方「分享 / 存相册」直接转发微信。</div>
+        <div class="preview-img-wrap">
+          <img id="previewImg" alt="行程单高清长图预览" />
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="btn btn-gold" id="btnShareImg">分享 / 存相册</button>
+        <button type="button" class="btn" id="btnDownloadImg">下载 PNG 文件</button>
+        <button type="button" class="btn btn-ghost" id="btnCloseExport2">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sync / Backup Modal -->
+  <div class="modal-backdrop" id="syncModal" aria-hidden="true">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>跨设备备份与同步（微信剪贴板 / JSON）</h3>
+        <button type="button" class="modal-close" id="btnCloseSync" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sync-section">
+          <h4>1. 把当前行程发给另一台设备（电脑 ↔ iPhone）</h4>
+          <p>点击复制备份码后，直接发到微信「文件传输助手」，另一台设备打开本网页粘贴导入即可同步。</p>
+          <div class="sync-btn-row">
+            <button type="button" class="btn btn-gold" id="btnCopyJson">一键复制备份码</button>
+            <button type="button" class="btn btn-ghost" id="btnExportJsonFile">导出 .json 文件</button>
+          </div>
+        </div>
+        <div class="sync-section">
+          <h4>2. 从备份码或 .json 文件导入</h4>
+          <p>把收到的备份码粘贴在下方文本框，或者选择本地 .json 文件导入：</p>
+          <textarea class="sync-textarea" id="syncInput" placeholder="在此粘贴行程备份码（JSON 格式）..."></textarea>
+          <div class="sync-btn-row" style="margin-top:10px;">
+            <button type="button" class="btn" id="btnImportAsNew">导入为新行程</button>
+            <button type="button" class="btn btn-ghost" id="btnImportOverwrite">覆盖当前行程</button>
+            <label class="btn btn-ghost" style="display:inline-flex;align-items:center;">
+              选 .json 文件<input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="btn btn-ghost" id="btnCloseSync2">完成关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "dean_seoul_itinerary_workspace_v1";
+    const STATUS_OPTIONS = ["已确认", "预约中", "待预约", "无需预约", "已取消"];
+    const STATUS_STYLES = {
+      "已确认":   { bg: "#E7F3EC", fg: "#17693A", bd: "#C4E2D0" },
+      "预约中":   { bg: "#E8F0FC", fg: "#1B5EC4", bd: "#C5D9FA" },
+      "待预约":   { bg: "#FDF4E2", fg: "#9D5D08", bd: "#F1DBAE" },
+      "无需预约": { bg: "#F1F2F4", fg: "#586069", bd: "#DFE2E6" },
+      "已取消":   { bg: "#FCECEB", fg: "#B82925", bd: "#F5C7C4" }
+    };
+
+    function makeDemoTrip() {
+      return {
+        id: "demo-seoul-3d",
+        eyebrow: "SEOUL PRIVATE ITINERARY · DEMO",
+        title: "首尔商务行程样例（脱敏演示）",
+        subtitle: "3天2晚 · 同行 4 人 · 仁川 T2 抵达 · 仅保存在本机",
+        days: [
+          {
+            id: "day-1",
+            num: "01",
+            shortDate: "DAY 01",
+            shortTheme: "抵达 · 江南晚餐",
+            dateText: "第一天 · 抵达首尔",
+            area: "仁川 T2 → 光化门高星酒店 → 江南区",
+            tag: "ARRIVAL",
+            items: [
+              { id: "d1-1", time: "11:30", plan: "仁川 T2 落地出关缓冲", pax: "4人", detail: "提前核对出口门号，出航站楼 1 分钟内上车", status: "已确认" },
+              { id: "d1-2", time: "14:00", plan: "酒店正门落客休整", pax: "4人", detail: "礼宾部提前报备行李协助，车辆不在门廊久停", status: "已确认" },
+              { id: "d1-3", time: "18:30", plan: "江南包厢韩牛晚餐", pax: "4人", detail: "避开跨江晚高峰，已提前确认包厢与代客泊车", status: "预约中" }
+            ]
+          },
+          {
+            id: "day-2",
+            num: "02",
+            shortDate: "DAY 02",
+            shortTheme: "清潭会谈 · 汉南洞",
+            dateText: "第二天 · 江南商务衔接",
+            area: "清潭洞 → 三成洞 → 汉南洞",
+            tag: "GANGNAM",
+            items: [
+              { id: "d2-1", time: "10:00", plan: "清潭洞商务拜访", pax: "4人", detail: "已对好地库入口与正门落客位，随叫随衔接", status: "已确认" },
+              { id: "d2-2", time: "15:00", plan: "汉南洞弹性逛街留白", pax: "4人", detail: "不赶打卡点，随买随放车上", status: "无需预约" },
+              { id: "d2-3", time: "19:00", plan: "商务晚宴待选包厢", pax: "4人", detail: "备选 2 家安静包厢餐厅，等行程中最终拍板", status: "待预约" }
+            ]
+          },
+          {
+            id: "day-3",
+            num: "03",
+            shortDate: "DAY 03",
+            shortTheme: "退房 · 返程送机",
+            dateText: "第三天 · 返程送机",
+            area: "首尔市区 → 仁川国际机场",
+            tag: "DEPARTURE",
+            items: [
+              { id: "d3-1", time: "待定", plan: "提前 4 小时酒店出发送机", pax: "4人", detail: "留足值机与退税时间（起飞前 3 小时抵场）", status: "待预约" }
+            ]
+          }
+        ],
+        advisories: [
+          { title: "1. 少跨江，按片区排", body: "江南与江北尽量拆开安排；工作日 17:30–20:00 汉江大桥车流集中，跨江饭局需提前半小时出发。" },
+          { title: "2. 隐私与公开仓库提示", body: "本网页托管在公共空间，你填写的真实客户姓名、航班和修改内容仅保存在自己手机/电脑本地缓存，不会上传。" }
+        ]
+      };
+    }
+
+    function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+    function normalizeTrip(t, idx) {
+      const trip = t && typeof t === "object" ? t : makeDemoTrip();
+      trip.id = trip.id || ("trip-" + Date.now() + "-" + idx);
+      trip.eyebrow = trip.eyebrow || "SEOUL PRIVATE ITINERARY";
+      trip.title = trip.title || "未命名首尔行程";
+      trip.subtitle = trip.subtitle || "";
+      trip.days = Array.isArray(trip.days) && trip.days.length ? trip.days : makeDemoTrip().days;
+      trip.days.forEach((d, dIdx) => {
+        d.id = d.id || ("day-" + (dIdx + 1));
+        d.num = String(dIdx + 1).padStart(2, "0");
+        d.shortDate = d.shortDate || ("DAY " + d.num);
+        d.shortTheme = d.shortTheme || (d.dateText || "行程日");
+        d.dateText = d.dateText || ("第" + (dIdx + 1) + "天");
+        d.area = d.area || "首尔市区";
+        d.tag = d.tag || ("DAY " + d.num);
+        d.items = Array.isArray(d.items) && d.items.length ? d.items : [
+          { id: "it-" + Date.now(), time: "待定", plan: "新增行程", pax: "4人", detail: "点击填写细节", status: "待预约" }
+        ];
+      });
+      trip.advisories = Array.isArray(trip.advisories) ? trip.advisories : [];
+      return trip;
+    }
+
+    function loadWorkspace() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length) {
+            parsed.trips = parsed.trips.map(normalizeTrip);
+            if (!parsed.trips.some(t => t.id === parsed.activeId)) {
+              parsed.activeId = parsed.trips[0].id;
+            }
+            return parsed;
+          }
+        }
+      } catch (_) {}
+      const demo = makeDemoTrip();
+      return { activeId: demo.id, trips: [demo] };
+    }
+
+    let workspace = loadWorkspace();
+    let activeFilter = "ALL";
+    let saveTimer = null;
+    let lastExportBlob = null;
+    let lastExportFilename = "itinerary.png";
+    let lastExportUrl = null;
+
+    function currentTrip() {
+      return workspace.trips.find(t => t.id === workspace.activeId) || workspace.trips[0];
+    }
+
+    function persistWorkspace() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace)); } catch (_) {}
+      const badge = document.getElementById("saveBadge");
+      badge.classList.add("show");
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => badge.classList.remove("show"), 1500);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function getCounts() {
+      const trip = currentTrip();
+      const counts = { ALL: 0, "已确认": 0, "预约中": 0, "待预约": 0, "无需预约": 0, "已取消": 0 };
+      trip.days.forEach(d => d.items.forEach(it => {
+        counts.ALL++;
+        if (counts[it.status] !== undefined) counts[it.status]++;
+      }));
+      return counts;
+    }
+
+    function updateStats() {
+      const trip = currentTrip();
+      const c = getCounts();
+      document.getElementById("cntAll").textContent = c.ALL;
+      document.getElementById("cntConfirmed").textContent = c["已确认"];
+      document.getElementById("cntProgress").textContent = c["预约中"];
+      document.getElementById("cntPending").textContent = c["待预约"];
+      document.getElementById("cntNone").textContent = c["无需预约"];
+      document.getElementById("footerLabel").textContent = `${trip.title} · ${trip.subtitle}`;
+      renderTripSelect();
+    }
+
+    function renderTripSelect() {
+      const sel = document.getElementById("tripSelect");
+      sel.innerHTML = workspace.trips.map(t =>
+        `<option value="${escapeHtml(t.id)}" ${t.id === workspace.activeId ? "selected" : ""}>${escapeHtml(t.title)}</option>`
+      ).join("");
+    }
+
+    function applyFilter() {
+      document.querySelectorAll(".kpi-cell").forEach(cell => {
+        cell.classList.toggle("active", cell.getAttribute("data-filter") === activeFilter);
+      });
+      document.querySelectorAll(".day-block").forEach(block => {
+        let visible = 0;
+        block.querySelectorAll(".item-row").forEach(row => {
+          const match = activeFilter === "ALL" || row.getAttribute("data-status") === activeFilter;
+          row.classList.toggle("hidden", !match);
+          if (match) visible++;
+        });
+        block.style.display = (visible > 0 || activeFilter === "ALL") ? "" : "none";
+      });
+    }
+
+    function render() {
+      const trip = currentTrip();
+      document.getElementById("docEyebrow").textContent = trip.eyebrow;
+      document.getElementById("docTitle").textContent = trip.title;
+      document.getElementById("docSubtitle").textContent = trip.subtitle;
+      renderTripSelect();
+
+      document.getElementById("dayRibbon").innerHTML = trip.days.map(d => `
+        <a class="ribbon-item" href="#${escapeHtml(d.id)}">
+          <div class="ribbon-date">${escapeHtml(d.shortDate)}</div>
+          <div class="ribbon-theme">${escapeHtml(d.shortTheme)}</div>
+        </a>
+      `).join("");
+
+      const root = document.getElementById("itineraryRoot");
+      root.innerHTML = trip.days.map((day, dIdx) => {
+        const rowsHtml = day.items.map((item, iIdx) => {
+          const opts = STATUS_OPTIONS.map(o => `<option value="${o}" ${o === item.status ? "selected" : ""}>${o}</option>`).join("");
+          return `
+            <div class="item-row" data-d="${dIdx}" data-i="${iIdx}" data-status="${escapeHtml(item.status)}">
+              <div class="item-time" contenteditable="true" spellcheck="false" data-field="time">${escapeHtml(item.time)}</div>
+              <div class="item-plan" contenteditable="true" spellcheck="false" data-field="plan">${escapeHtml(item.plan)}</div>
+              <div class="item-detail-wrap">
+                <span class="item-pax" contenteditable="true" spellcheck="false" data-field="pax">${escapeHtml(item.pax)}</span>
+                <span class="item-detail" contenteditable="true" spellcheck="false" data-field="detail">${escapeHtml(item.detail)}</span>
+              </div>
+              <div>
+                <select class="status-select" data-status="${escapeHtml(item.status)}" aria-label="${escapeHtml(item.plan)} 预约状态">${opts}</select>
+              </div>
+              <button type="button" class="btn-del" title="删除此项" aria-label="删除此项">×</button>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <article class="day-block" id="${escapeHtml(day.id)}" data-d="${dIdx}">
+            <div class="day-header">
+              <div class="day-num">${escapeHtml(day.num)}</div>
+              <div class="day-title-wrap">
+                <h2 contenteditable="true" spellcheck="false" data-day-prop="dateText" data-day-idx="${dIdx}">${escapeHtml(day.dateText)}</h2>
+                <div class="day-meta" contenteditable="true" spellcheck="false" data-day-prop="area" data-day-idx="${dIdx}">${escapeHtml(day.area)}</div>
+              </div>
+              <div class="day-header-right">
+                <div class="day-tag" contenteditable="true" spellcheck="false" data-day-prop="tag" data-day-idx="${dIdx}">${escapeHtml(day.tag)}</div>
+                <button type="button" class="btn-add" data-add-day="${dIdx}">+ 加一项</button>
+              </div>
+            </div>
+            <div class="item-list">${rowsHtml}</div>
+          </article>
+        `;
+      }).join("");
+
+      const advRoot = document.getElementById("advisoryRoot");
+      if (trip.advisories.length === 0) {
+        advRoot.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:#7B838E;">暂无提醒，点击右上角「+ 加一条提醒」即可添加。</div>`;
+      } else {
+        advRoot.innerHTML = trip.advisories.map((adv, idx) => `
+          <div class="advisory-item" data-adv="${idx}">
+            <button type="button" class="adv-del" title="删除此提醒" aria-label="删除此提醒">×</button>
+            <strong contenteditable="true" spellcheck="false" data-adv-field="title">${escapeHtml(adv.title)}</strong>
+            <span contenteditable="true" spellcheck="false" data-adv-field="body">${escapeHtml(adv.body)}</span>
+          </div>
+        `).join("");
+      }
+
+      bindDynamicEvents();
+      updateStats();
+      applyFilter();
+    }
+
+    function bindDynamicEvents() {
+      const trip = currentTrip();
+      const root = document.getElementById("itineraryRoot");
+
+      root.querySelectorAll(".status-select").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          const row = e.target.closest(".item-row");
+          const d = Number(row.dataset.d), i = Number(row.dataset.i);
+          const val = e.target.value;
+          trip.days[d].items[i].status = val;
+          e.target.setAttribute("data-status", val);
+          row.setAttribute("data-status", val);
+          persistWorkspace();
+          updateStats();
+          applyFilter();
+        });
+      });
+
+      root.querySelectorAll("[data-field]").forEach(el => {
+        el.addEventListener("blur", (e) => {
+          const row = e.target.closest(".item-row");
+          const d = Number(row.dataset.d), i = Number(row.dataset.i);
+          trip.days[d].items[i][e.target.dataset.field] = e.target.textContent.trim();
+          persistWorkspace();
+        });
+      });
+
+      root.querySelectorAll("[data-day-prop]").forEach(el => {
+        el.addEventListener("blur", (e) => {
+          const d = Number(e.target.dataset.dayIdx);
+          const prop = e.target.dataset.dayProp;
+          const val = e.target.textContent.trim();
+          trip.days[d][prop] = val;
+          if (prop === "dateText") {
+            trip.days[d].shortTheme = val.slice(0, 12);
+          }
+          persistWorkspace();
+        });
+      });
+
+      root.querySelectorAll("[data-add-day]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const d = Number(e.target.dataset.addDay);
+          trip.days[d].items.push({
+            id: "custom-" + Date.now(),
+            time: "待定",
+            plan: "新增行程",
+            pax: "4人",
+            detail: "点击填写门店名、落客点或备注",
+            status: "待预约"
+          });
+          persistWorkspace();
+          render();
+          showToast("已新增一项行程，直接点击文字即可修改");
+        });
+      });
+
+      root.querySelectorAll(".btn-del").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const row = e.target.closest(".item-row");
+          const d = Number(row.dataset.d), i = Number(row.dataset.i);
+          if (trip.days[d].items.length <= 1) {
+            showToast("每天至少保留 1 项行程");
+            return;
+          }
+          trip.days[d].items.splice(i, 1);
+          persistWorkspace();
+          render();
+        });
+      });
+
+      document.querySelectorAll("#advisoryRoot [data-adv-field]").forEach(el => {
+        el.addEventListener("blur", (e) => {
+          const box = e.target.closest(".advisory-item");
+          const idx = Number(box.dataset.adv);
+          trip.advisories[idx][e.target.dataset.advField] = e.target.textContent.trim();
+          persistWorkspace();
+        });
+      });
+
+      document.querySelectorAll("#advisoryRoot .adv-del").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.target.closest(".advisory-item").dataset.adv);
+          trip.advisories.splice(idx, 1);
+          persistWorkspace();
+          render();
+        });
+      });
+    }
+
+    // Masthead editable bindings
+    document.getElementById("docEyebrow").addEventListener("blur", (e) => {
+      currentTrip().eyebrow = e.target.textContent.trim() || "SEOUL PRIVATE ITINERARY";
+      persistWorkspace();
+    });
+    document.getElementById("docTitle").addEventListener("blur", (e) => {
+      currentTrip().title = e.target.textContent.trim() || "首尔商务行程";
+      persistWorkspace();
+      updateStats();
+    });
+    document.getElementById("docSubtitle").addEventListener("blur", (e) => {
+      currentTrip().subtitle = e.target.textContent.trim();
+      persistWorkspace();
+      updateStats();
+    });
+
+    // KPI Filter
+    document.getElementById("kpiStrip").addEventListener("click", (e) => {
+      const cell = e.target.closest(".kpi-cell");
+      if (!cell) return;
+      activeFilter = cell.getAttribute("data-filter");
+      applyFilter();
+    });
+
+    // Add / Delete Days & Advisories
+    document.getElementById("btnAddDay").addEventListener("click", () => {
+      const trip = currentTrip();
+      const n = trip.days.length + 1;
+      const numStr = String(n).padStart(2, "0");
+      trip.days.push({
+        id: "day-" + Date.now(),
+        num: numStr,
+        shortDate: "DAY " + numStr,
+        shortTheme: "第" + n + "天安排",
+        dateText: "第" + n + "天 · 行程安排",
+        area: "首尔市区",
+        tag: "DAY " + numStr,
+        items: [{ id: "it-" + Date.now(), time: "10:00", plan: "待安排行程", pax: "4人", detail: "点击填写具体地点与安排", status: "待预约" }]
+      });
+      persistWorkspace();
+      render();
+      showToast("已新增第 " + n + " 天行程");
+    });
+
+    document.getElementById("btnDelLastDay").addEventListener("click", () => {
+      const trip = currentTrip();
+      if (trip.days.length <= 1) {
+        showToast("至少保留 1 天行程");
+        return;
+      }
+      if (!confirm("确定删掉最后一天行程吗？")) return;
+      trip.days.pop();
+      persistWorkspace();
+      render();
+    });
+
+    document.getElementById("btnAddAdv").addEventListener("click", () => {
+      const trip = currentTrip();
+      const idx = trip.advisories.length + 1;
+      trip.advisories.push({ title: `${idx}. 新增行前提醒`, body: "点击此处填写航班缓冲、餐厅预约或落客提示。" });
+      persistWorkspace();
+      render();
+    });
+
+    // Workspace Switcher & Actions
+    document.getElementById("tripSelect").addEventListener("change", (e) => {
+      workspace.activeId = e.target.value;
+      activeFilter = "ALL";
+      persistWorkspace();
+      render();
+    });
+
+    document.getElementById("btnNewTrip").addEventListener("click", () => {
+      const name = prompt("给新行程起个名字（例如：12月王总首尔3天）：", "新首尔行程");
+      if (!name) return;
+      const t = makeDemoTrip();
+      t.id = "trip-" + Date.now();
+      t.eyebrow = "SEOUL PRIVATE ITINERARY";
+      t.title = name.trim();
+      t.subtitle = "同行人数 · 抵达机场 · 点击修改副标题";
+      t.days = [t.days[0]];
+      t.days[0].id = "day-" + Date.now();
+      workspace.trips.unshift(t);
+      workspace.activeId = t.id;
+      activeFilter = "ALL";
+      persistWorkspace();
+      render();
+      showToast("已新建行程：" + t.title);
+    });
+
+    document.getElementById("btnDupTrip").addEventListener("click", () => {
+      const copy = deepClone(currentTrip());
+      copy.id = "trip-" + Date.now();
+      copy.title = copy.title + "（副本）";
+      workspace.trips.unshift(copy);
+      workspace.activeId = copy.id;
+      persistWorkspace();
+      render();
+      showToast("已复制一份当前行程");
+    });
+
+    document.getElementById("btnDelTrip").addEventListener("click", () => {
+      if (workspace.trips.length <= 1) {
+        showToast("至少保留 1 份行程，可直接点「重置示例」");
+        return;
+      }
+      const trip = currentTrip();
+      if (!confirm(`确定删除行程「${trip.title}」吗？`)) return;
+      workspace.trips = workspace.trips.filter(t => t.id !== trip.id);
+      workspace.activeId = workspace.trips[0].id;
+      activeFilter = "ALL";
+      persistWorkspace();
+      render();
+      showToast("已删除该行程");
+    });
+
+    document.getElementById("btnResetData").addEventListener("click", () => {
+      if (!confirm("确定把当前行程恢复为脱敏演示模板吗？")) return;
+      const demo = makeDemoTrip();
+      demo.id = currentTrip().id;
+      const idx = workspace.trips.findIndex(t => t.id === demo.id);
+      workspace.trips[idx] = demo;
+      activeFilter = "ALL";
+      persistWorkspace();
+      render();
+      showToast("已恢复为示例行程");
+    });
+
+    // Readonly Toggle
+    document.getElementById("btnReadonly").addEventListener("click", () => {
+      document.body.classList.add("readonly-mode");
+      showToast("已切至只读展示模式，适合给客人看");
+    });
+    document.getElementById("btnExitReadonly").addEventListener("click", () => {
+      document.body.classList.remove("readonly-mode");
+    });
+
+    /* =========================================================================
+       Native Offline 2x Retina PNG Export Engine + iOS Modal Preview
+       ========================================================================= */
+    function wrapTextLines(ctx, text, maxWidth) {
+      const lines = [];
+      const paragraphs = String(text || "").split(/\r?\n/);
+      for (const para of paragraphs) {
+        if (!para) { lines.push(""); continue; }
+        const tokens = para.match(/[A-Za-z0-9._:/-]+|\s+|./g) || [para];
+        let line = "";
+        for (const tk of tokens) {
+          const test = line + tk;
+          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+            lines.push(line.trimEnd());
+            line = tk.trimStart();
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+      }
+      return lines.length ? lines : [""];
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function buildExportCanvas() {
+      const trip = currentTrip();
+      const SCALE = 2;
+      const PAGE_W = 1040;
+      const PAD_OUTER = 24;
+      const CARD_X = PAD_OUTER;
+      const CARD_W = PAGE_W - PAD_OUTER * 2;
+      const INNER_X = CARD_X + 46;
+      const INNER_W = CARD_W - 92;
+
+      const FONT_SANS = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+      const FONT_SERIF = '"Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
+      const FONT_MONO = '"JetBrains Mono", Consolas, monospace';
+
+      const mCanvas = document.createElement("canvas");
+      const mCtx = mCanvas.getContext("2d");
+
+      const visibleDays = trip.days.map(d => ({
+        ...d,
+        items: d.items.filter(it => activeFilter === "ALL" || it.status === activeFilter)
+      })).filter(d => d.items.length > 0);
+
+      const listX = INNER_X + 84;
+      const listW = INNER_W - 84;
+      const colTimeW = 72;
+      const colPlanW = 174;
+      const colStatusW = 106;
+      const colGap = 14;
+      const colDetailW = listW - colTimeW - colPlanW - colStatusW - colGap * 3;
+
+      const dayLayouts = visibleDays.map(day => {
+        const itemLayouts = day.items.map(it => {
+          mCtx.font = `600 14.5px ${FONT_SANS}`;
+          const planLines = wrapTextLines(mCtx, it.plan, colPlanW);
+
+          mCtx.font = `400 13px ${FONT_SANS}`;
+          const paxPrefix = it.pax ? `[${it.pax}]  ` : "";
+          const detailLines = wrapTextLines(mCtx, paxPrefix + it.detail, colDetailW);
+
+          const textH = Math.max(planLines.length * 22, detailLines.length * 21, 28);
+          const rowH = Math.max(48, textH + 24);
+          return { it, planLines, detailLines, rowH };
+        });
+        const itemsTotalH = itemLayouts.reduce((s, r) => s + r.rowH, 0);
+        const blockH = 24 + 54 + itemsTotalH + 14;
+        return { day, itemLayouts, blockH };
+      });
+
+      // Dynamic multi-row advisory layout (supports 0..N advisories)
+      const advBoxW = INNER_W;
+      const advColGap = 28;
+      const advColW = (advBoxW - 56 - advColGap) / 2;
+      const advLayouts = trip.advisories.map(adv => {
+        mCtx.font = `700 13px ${FONT_SANS}`;
+        const tLines = wrapTextLines(mCtx, adv.title, advColW);
+        mCtx.font = `400 12.5px ${FONT_SANS}`;
+        const bLines = wrapTextLines(mCtx, adv.body, advColW);
+        return { tLines, bLines, h: tLines.length * 20 + 4 + bLines.length * 20 };
+      });
+
+      const advRows = [];
+      for (let i = 0; i < advLayouts.length; i += 2) {
+        const left = advLayouts[i];
+        const right = advLayouts[i + 1];
+        const rowH = Math.max(left ? left.h : 0, right ? right.h : 0);
+        advRows.push({ left, right, rowH });
+      }
+      const advTotalH = advRows.length > 0
+        ? (24 + 26 + advRows.reduce((s, r) => s + r.rowH, 0) + Math.max(0, advRows.length - 1) * 16 + 24)
+        : 0;
+
+      const mastheadH = 140;
+      const kpiH = 82;
+      const ribbonH = 68;
+      const timelinePadTop = 14;
+      const timelineH = dayLayouts.reduce((s, d) => s + d.blockH, 0);
+      const footerH = 54;
+      const advSectionExtra = advTotalH > 0 ? (16 + advTotalH + 34) : 24;
+      const cardH = mastheadH + kpiH + ribbonH + timelinePadTop + timelineH + advSectionExtra + footerH;
+      const pageH = cardH + PAD_OUTER * 2;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = PAGE_W * SCALE;
+      canvas.height = pageH * SCALE;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(SCALE, SCALE);
+      ctx.textBaseline = "top";
+
+      ctx.fillStyle = "#F7F5F0";
+      ctx.fillRect(0, 0, PAGE_W, pageH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(CARD_X, PAD_OUTER, CARD_W, cardH);
+      ctx.strokeStyle = "#E6E1D8";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(CARD_X + 0.5, PAD_OUTER + 0.5, CARD_W - 1, cardH - 1);
+
+      let y = PAD_OUTER;
+
+      // 1. Masthead
+      ctx.fillStyle = "#9A7B4F";
+      ctx.font = `600 11px ${FONT_MONO}`;
+      ctx.fillText(trip.eyebrow || "SEOUL PRIVATE ITINERARY", INNER_X, y + 36);
+
+      ctx.fillStyle = "#18202A";
+      ctx.font = `700 34px ${FONT_SERIF}`;
+      ctx.fillText(trip.title, INNER_X, y + 58);
+
+      ctx.fillStyle = "#4B5563";
+      ctx.font = `400 14px ${FONT_SANS}`;
+      ctx.fillText(trip.subtitle, INNER_X, y + 104);
+
+      y += mastheadH;
+      ctx.fillStyle = "#1E293B";
+      ctx.fillRect(CARD_X, y, CARD_W, 2);
+      y += 2;
+
+      // 2. KPI Strip
+      const counts = getCounts();
+      const kpis = [
+        { label: "全部行程", val: counts.ALL, color: "#18202A", key: "ALL" },
+        { label: "已确认", val: counts["已确认"], color: "#17693A", key: "已确认" },
+        { label: "预约中", val: counts["预约中"], color: "#1B5EC4", key: "预约中" },
+        { label: "待预约", val: counts["待预约"], color: "#9D5D08", key: "待预约" },
+        { label: "无需预约", val: counts["无需预约"], color: "#586069", key: "无需预约" }
+      ];
+      const cellW = CARD_W / 5;
+      kpis.forEach((k, idx) => {
+        const cx = CARD_X + idx * cellW;
+        const isAct = activeFilter === k.key;
+        ctx.fillStyle = isAct ? "#FFFFFF" : "#F7F5F0";
+        ctx.fillRect(cx, y, cellW, kpiH);
+        if (isAct) {
+          ctx.fillStyle = "#1E293B";
+          ctx.fillRect(cx, y, cellW, 2);
+        }
+        if (idx > 0) {
+          ctx.fillStyle = "#E6E1D8";
+          ctx.fillRect(cx, y, 1, kpiH);
+        }
+        ctx.fillStyle = "#7B838E";
+        ctx.font = `400 11.5px ${FONT_SANS}`;
+        ctx.fillText(k.label, cx + 22, y + 17);
+
+        ctx.fillStyle = k.color;
+        ctx.font = `600 24px ${FONT_MONO}`;
+        ctx.fillText(String(k.val), cx + 22, y + 39);
+      });
+      y += kpiH;
+      ctx.fillStyle = "#E6E1D8";
+      ctx.fillRect(CARD_X, y, CARD_W, 1);
+
+      // 3. Day Ribbon
+      const ribW = INNER_W / Math.max(1, trip.days.length);
+      trip.days.forEach((d, idx) => {
+        const rx = INNER_X + idx * ribW;
+        if (idx > 0) {
+          ctx.fillStyle = "#E6E1D8";
+          ctx.fillRect(rx, y + 10, 1, ribbonH - 20);
+        }
+        const tx = idx === 0 ? rx : rx + 14;
+        ctx.fillStyle = "#7B838E";
+        ctx.font = `400 11px ${FONT_MONO}`;
+        ctx.fillText(d.shortDate, tx, y + 16);
+
+        ctx.fillStyle = "#18202A";
+        ctx.font = `600 13px ${FONT_SANS}`;
+        ctx.fillText(d.shortTheme, tx, y + 36);
+      });
+      y += ribbonH;
+      ctx.fillStyle = "#E6E1D8";
+      ctx.fillRect(CARD_X, y, CARD_W, 1);
+
+      // 4. Day Blocks
+      y += timelinePadTop;
+      dayLayouts.forEach((dl, dIdx) => {
+        const by = y + 24;
+        ctx.fillStyle = "#9A7B4F";
+        ctx.font = `700 30px ${FONT_SERIF}`;
+        ctx.fillText(dl.day.num, INNER_X, by - 2);
+
+        ctx.fillStyle = "#18202A";
+        ctx.font = `700 17px ${FONT_SANS}`;
+        ctx.fillText(dl.day.dateText, listX, by - 2);
+
+        ctx.fillStyle = "#7B838E";
+        ctx.font = `400 12.5px ${FONT_SANS}`;
+        ctx.fillText(dl.day.area, listX, by + 22);
+
+        ctx.font = `500 11px ${FONT_MONO}`;
+        const tagTextW = ctx.measureText(dl.day.tag).width;
+        const tagBoxW = tagTextW + 20;
+        const tagBoxX = INNER_X + INNER_W - tagBoxW;
+        ctx.fillStyle = "#F2EFE9";
+        ctx.fillRect(tagBoxX, by + 2, tagBoxW, 24);
+        ctx.strokeStyle = "#E6E1D8";
+        ctx.strokeRect(tagBoxX + 0.5, by + 2.5, tagBoxW - 1, 23);
+        ctx.fillStyle = "#4B5563";
+        ctx.fillText(dl.day.tag, tagBoxX + 10, by + 8);
+
+        let ry = by + 54;
+        ctx.fillStyle = "#E6E1D8";
+        ctx.fillRect(listX, ry, listW, 1);
+
+        dl.itemLayouts.forEach((rl, iIdx) => {
+          if (iIdx > 0) {
+            ctx.fillStyle = "#F0ECE5";
+            ctx.fillRect(listX, ry, listW, 1);
+          }
+
+          const it = rl.it;
+          const midY = ry + (rl.rowH - 18) / 2;
+
+          const isExact = /\d/.test(it.time);
+          ctx.fillStyle = isExact ? "#4B5563" : "#7B838E";
+          ctx.font = isExact ? `600 13px ${FONT_MONO}` : `400 12.5px ${FONT_SANS}`;
+          ctx.fillText(it.time, listX, midY + 1);
+
+          const planStartY = ry + (rl.rowH - rl.planLines.length * 22) / 2 + 2;
+          ctx.fillStyle = "#18202A";
+          ctx.font = `600 14.5px ${FONT_SANS}`;
+          rl.planLines.forEach((ln, li) => {
+            ctx.fillText(ln, listX + colTimeW + colGap, planStartY + li * 22);
+          });
+
+          const detailStartY = ry + (rl.rowH - rl.detailLines.length * 21) / 2 + 2;
+          ctx.fillStyle = "#4B5563";
+          ctx.font = `400 13px ${FONT_SANS}`;
+          rl.detailLines.forEach((ln, li) => {
+            ctx.fillText(ln, listX + colTimeW + colPlanW + colGap * 2, detailStartY + li * 21);
+          });
+
+          const stStyle = STATUS_STYLES[it.status] || STATUS_STYLES["待预约"];
+          const stX = listX + listW - colStatusW;
+          const stH = 28;
+          const stY = ry + (rl.rowH - stH) / 2;
+          drawRoundRect(ctx, stX, stY, colStatusW, stH, 2);
+          ctx.fillStyle = stStyle.bg;
+          ctx.fill();
+          ctx.strokeStyle = stStyle.bd;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = stStyle.fg;
+          ctx.font = `600 12px ${FONT_SANS}`;
+          const stTW = ctx.measureText(it.status).width;
+          ctx.fillText(it.status, stX + (colStatusW - stTW) / 2, stY + 7);
+
+          ry += rl.rowH;
+        });
+
+        y += dl.blockH;
+        if (dIdx < dayLayouts.length - 1) {
+          ctx.fillStyle = "#E6E1D8";
+          ctx.fillRect(INNER_X, y, INNER_W, 1);
+        }
+      });
+
+      // 5. Advisory Box
+      if (advTotalH > 0) {
+        y += 16;
+        ctx.fillStyle = "#F7F5F0";
+        ctx.fillRect(INNER_X, y, advBoxW, advTotalH);
+        ctx.strokeStyle = "#E6E1D8";
+        ctx.strokeRect(INNER_X + 0.5, y + 0.5, advBoxW - 1, advTotalH - 1);
+        ctx.fillStyle = "#9A7B4F";
+        ctx.fillRect(INNER_X, y, 3, advTotalH);
+
+        ctx.fillStyle = "#18202A";
+        ctx.font = `700 13px ${FONT_SANS}`;
+        ctx.fillText("行前核对与衔接提醒", INNER_X + 28, y + 22);
+
+        let advY = y + 50;
+        advRows.forEach((rowObj) => {
+          [rowObj.left, rowObj.right].forEach((al, col) => {
+            if (!al) return;
+            const ax = INNER_X + 28 + col * (advColW + advColGap);
+            let ay = advY;
+            ctx.fillStyle = "#18202A";
+            ctx.font = `700 13px ${FONT_SANS}`;
+            al.tLines.forEach(ln => { ctx.fillText(ln, ax, ay); ay += 20; });
+            ay += 4;
+            ctx.fillStyle = "#4B5563";
+            ctx.font = `400 12.5px ${FONT_SANS}`;
+            al.bLines.forEach(ln => { ctx.fillText(ln, ax, ay); ay += 20; });
+          });
+          advY += rowObj.rowH + 16;
+        });
+
+        y += advTotalH + 34;
+      } else {
+        y += 24;
+      }
+
+      // 6. Footer
+      ctx.fillStyle = "#E6E1D8";
+      ctx.fillRect(CARD_X, y, CARD_W, 1);
+
+      ctx.fillStyle = "#7B838E";
+      ctx.font = `400 11.5px ${FONT_SANS}`;
+      ctx.fillText(`${trip.title} · ${trip.subtitle}`, INNER_X, y + 19);
+
+      const now = new Date();
+      const stamp = `更新于 ${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+      ctx.font = `400 11px ${FONT_MONO}`;
+      const stW = ctx.measureText(stamp).width;
+      ctx.fillText(stamp, INNER_X + INNER_W - stW, y + 20);
+
+      return canvas;
+    }
+
+    function openExportModal() {
+      try {
+        const trip = currentTrip();
+        const canvas = buildExportCanvas();
+        const counts = getCounts();
+        const suffix = activeFilter === "ALL" ? `已确认${counts["已确认"]}项` : activeFilter;
+        const safeTitle = (trip.title || "首尔行程").replace(/[\\/:*?"<>|]/g, "");
+        lastExportFilename = `${safeTitle}_${suffix}.png`;
+
+        const dataUrl = canvas.toDataURL("image/png");
+        document.getElementById("previewImg").src = dataUrl;
+        document.getElementById("exportModalTitle").textContent = `高清长图预览 · ${lastExportFilename}`;
+        document.getElementById("exportModal").classList.add("open");
+
+        if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
+        canvas.toBlob((blob) => {
+          lastExportBlob = blob;
+          if (blob) lastExportUrl = URL.createObjectURL(blob);
+        }, "image/png");
+      } catch (err) {
+        console.error(err);
+        showToast("生成长图失败：" + err.message);
+      }
+    }
+
+    function closeExportModal() {
+      document.getElementById("exportModal").classList.remove("open");
+    }
+
+    document.getElementById("btnExportPng").addEventListener("click", openExportModal);
+    document.getElementById("btnCloseExport").addEventListener("click", closeExportModal);
+    document.getElementById("btnCloseExport2").addEventListener("click", closeExportModal);
+
+    document.getElementById("btnShareImg").addEventListener("click", async () => {
+      try {
+        if (!lastExportBlob) {
+          showToast("图片还在准备中，请再点一次");
+          return;
+        }
+        const file = new File([lastExportBlob], lastExportFilename, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: currentTrip().title });
+        } else {
+          showToast("当前浏览器不支持直呼分享，请直接长按上方图片保存");
+        }
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          showToast("请直接长按上方图片 → 存储到“照片”");
+        }
+      }
+    });
+
+    document.getElementById("btnDownloadImg").addEventListener("click", () => {
+      const url = lastExportUrl || document.getElementById("previewImg").src;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = lastExportFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("已触发下载：" + lastExportFilename);
+    });
+
+    // Sync / Backup Modal Handlers
+    function openSyncModal() {
+      document.getElementById("syncInput").value = "";
+      document.getElementById("syncModal").classList.add("open");
+    }
+    function closeSyncModal() {
+      document.getElementById("syncModal").classList.remove("open");
+    }
+
+    document.getElementById("btnOpenSync").addEventListener("click", openSyncModal);
+    document.getElementById("btnCloseSync").addEventListener("click", closeSyncModal);
+    document.getElementById("btnCloseSync2").addEventListener("click", closeSyncModal);
+
+    document.getElementById("btnCopyJson").addEventListener("click", async () => {
+      const json = JSON.stringify(currentTrip(), null, 2);
+      try {
+        await navigator.clipboard.writeText(json);
+        showToast("备份码已复制！直接去微信粘贴发送即可");
+      } catch (_) {
+        document.getElementById("syncInput").value = json;
+        document.getElementById("syncInput").select();
+        showToast("已填入下方文本框，长按全选复制即可");
+      }
+    });
+
+    document.getElementById("btnExportJsonFile").addEventListener("click", () => {
+      const trip = currentTrip();
+      const blob = new Blob([JSON.stringify(trip, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = (trip.title || "seoul_itinerary").replace(/[\\/:*?"<>|]/g, "") + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    });
+
+    function importTripFromText(asNew) {
+      const raw = document.getElementById("syncInput").value.trim();
+      if (!raw) {
+        showToast("请先粘贴备份码");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        const imported = normalizeTrip(parsed, 0);
+        if (asNew) {
+          imported.id = "trip-" + Date.now();
+          workspace.trips.unshift(imported);
+          workspace.activeId = imported.id;
+        } else {
+          imported.id = currentTrip().id;
+          const idx = workspace.trips.findIndex(t => t.id === imported.id);
+          workspace.trips[idx] = imported;
+        }
+        activeFilter = "ALL";
+        persistWorkspace();
+        render();
+        closeSyncModal();
+        showToast(asNew ? `已导入新行程：${imported.title}` : "已覆盖更新当前行程");
+      } catch (err) {
+        showToast("格式有误，请确认粘贴的是完整 JSON 备份码");
+      }
+    }
+
+    document.getElementById("btnImportAsNew").addEventListener("click", () => importTripFromText(true));
+    document.getElementById("btnImportOverwrite").addEventListener("click", () => importTripFromText(false));
+
+    document.getElementById("jsonFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("syncInput").value = String(reader.result || "");
+        showToast("已读取文件内容，点击「导入为新行程」或「覆盖当前行程」");
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    render();
+  </script>
+</body>
+</html>
