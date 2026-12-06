@@ -1,17 +1,25 @@
 {
-  "name": "首尔行程工作台 · Dean.",
-  "short_name": "首尔行程",
-  "description": "Swiss Editorial 杂志风首尔商务行程编辑与高清长图工作台",
-  "start_url": "./index.html",
+  "name": "韩国行程代付记账",
+  "short_name": "韩行记账",
+  "description": "韩国出门离线随手记账、刷卡截图留档、一键出对账长图与电脑 Excel 数据包",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#F7F5F0",
-  "theme_color": "#1E293B",
+  "orientation": "portrait",
+  "background_color": "#0B0C0F",
+  "theme_color": "#0B0C0F",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
